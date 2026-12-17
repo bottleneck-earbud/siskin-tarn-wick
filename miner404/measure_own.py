@@ -1,7 +1,7 @@
-#!/usr/bin/env python3
-"""Photo-vs-render measures. numpy + PIL only.
-photo_mask: bilinear background plane fitted to the image border, soft shadow removal, closing, hole fill, largest pieces;
-refuses (None) when the mask changes much with the threshold. render_mask: non-white pixels of a white-background render."""
+
+
+
+
 import io
 import numpy as np
 from PIL import Image, ImageFilter
@@ -36,8 +36,15 @@ def _fill(m):
     return ~seen[1:-1, 1:-1]
 
 def _pieces(m):
-    """the mask as it is (no optional dependency: the same result in every environment)"""
-    return m
+
+    try:
+        from scipy import ndimage as ni
+        lab, n = ni.label(m)
+        if n <= 1: return m
+        a = ni.sum(m, lab, range(1, n + 1)); ok = np.nonzero(a >= .04 * a.max())[0] + 1
+        return np.isin(lab, ok)
+    except ImportError:
+        return m
 
 def _seg(rgb, bg, noise, b, k):
     d = np.abs(rgb - bg).max(-1); cut = k * max(18.0, 3 * noise + 8)
@@ -75,7 +82,7 @@ def render_mask(rgb):
     return (255 - rgb).max(-1) > 8
 
 def profile(m):
-    """width of the object per horizontal band and height per vertical band, fractions of its own box."""
+
     ys, xs = np.nonzero(m); c = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; h, w = c.shape
     wid = [float(c[int(i * h / BANDS):max(int(i * h / BANDS) + 1, int((i + 1) * h / BANDS))].any(0).sum() / w) for i in range(BANDS)]
     hei = [float(c[:, int(i * w / BANDS):max(int(i * w / BANDS) + 1, int((i + 1) * w / BANDS))].any(1).sum() / h) for i in range(BANDS)]
